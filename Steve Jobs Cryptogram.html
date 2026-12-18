@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Decrypt By Numbers - Mahatma Gandhi Cryptogram</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-wood: #F3D97E;
+            --bg-paper: #F7F4F0;
+            --bg-keyboard: #CEC3C6;
+            --accent-green: #32D74B;
+            --accent-green-soft: rgba(50, 215, 75, 0.18);
+            --accent-red: #D92B2B;
+            --accent-blue: #1D8BF1;
+            --text-dark: #2C2729;
+            --text-muted: #9A8F92;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #F8E28C 0%, #EBC75E 100%);
+            min-height: 100dvh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        /* Subtle wood/paper grain overlay on desktop backdrop */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image: repeating-linear-gradient(
+                0deg,
+                rgba(255,255,255,0.06) 0px,
+                rgba(255,255,255,0.06) 2px,
+                transparent 2px,
+                transparent 8px
+            );
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Phone/Card Shell */
+        .game-shell {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 440px;
+            height: 100dvh;
+            max-height: 880px;
+            background-color: var(--bg-paper);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            box-shadow: 0 25px 60px -15px rgba(72, 48, 24, 0.35);
+        }
+
+        @media (min-width: 500px) {
+            .game-shell {
+                height: 92dvh;
+                border-radius: 36px;
+                border: 8px solid #966B58;
+                box-shadow:
+                    0 0 0 2px #6D4B3C,
+                    0 30px 70px rgba(60, 38, 18, 0.4);
+            }
+        }
+
+        /* Active & Related Cipher Slot Styling */
+        .letter-slot {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            width: 24px;
+            height: 46px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.12s ease, background-color 0.15s ease;
+            position: relative;
+            padding: 2px 1px 3px 1px;
+        }
+
+        @media (min-width: 380px) {
+            .letter-slot {
+                width: 27px;
+                height: 50px;
+            }
+        }
+
+        .letter-slot:hover {
+            background-color: rgba(0, 0, 0, 0.04);
+        }
+
+        /* Same cipher number highlight */
+        .letter-slot.same-number {
+            background-color: var(--accent-green-soft);
+        }
+
+        /* Currently focused slot - bright green vertical pill from reference image */
+        .letter-slot.active-slot {
+            background-color: var(--accent-green) !important;
+            box-shadow: 0 3px 10px rgba(50, 215, 75, 0.45);
+            transform: translateY(-2px) scale(1.05);
+            z-index: 2;
+        }
+
+        .letter-slot.active-slot .slot-char {
+            color: #112A15;
+        }
+
+        .letter-slot.active-slot .slot-dash {
+            background-color: #14532D;
+        }
+
+        .letter-slot.active-slot .slot-num {
+            color: #0D3B18;
+            font-weight: 800;
+        }
+
+        /* Error shake animation */
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-5px); background-color: #FEE2E2; }
+            40% { transform: translateX(5px); background-color: #FECACA; }
+            60% { transform: translateX(-4px); background-color: #FEE2E2; }
+            80% { transform: translateX(4px); }
+        }
+
+        .slot-error {
+            animation: shakeError 0.38s ease-in-out;
+        }
+
+        /* Pop-in animation when a letter is solved */
+        @keyframes popReveal {
+            0% { transform: scale(0.6); opacity: 0.4; }
+            70% { transform: scale(1.18); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .char-pop {
+            animation: popReveal 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .slot-char {
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 1;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dark);
+        }
+
+        .slot-char.pre-filled {
+            color: #3E3739;
+        }
+
+        .slot-char.user-solved {
+            color: #15803D;
+        }
+
+        .slot-dash {
+            width: 18px;
+            height: 2px;
+            background-color: #B8AEB1;
+            border-radius: 2px;
+            margin: 3px 0 2px 0;
+        }
+
+        .slot-num {
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Static punctuation slot */
+        .punct-slot {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            width: 12px;
+            height: 46px;
+            padding-bottom: 14px;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        /* Custom Keyboard Styling */
+        .keyboard-dock {
+            background-color: var(--bg-keyboard);
+            padding: 10px 6px 14px 6px;
+            border-top: 1px solid rgba(0,0,0,0.06);
+        }
+
+        .key-btn {
+            background-color: #FFFFFF;
+            color: #3A3335;
+            font-weight: 700;
+            font-size: 17px;
+            height: 44px;
+            border-radius: 8px;
+            box-shadow: 0 2px 0 #9E9296;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.06s ease, background-color 0.15s ease, opacity 0.2s ease;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .key-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 0 0 #9E9296;
+        }
+
+        /* Completed letter on keyboard */
+        .key-btn.key-completed {
+            background-color: #E7E0E2;
+            color: #9A8F92;
+            box-shadow: 0 1px 0 #B5AAAD;
+            opacity: 0.65;
+            cursor: default;
+        }
+
+        /* Green-tinted active/available letters like reference screenshot */
+        .key-btn.key-available {
+            color: #2B7A3D;
+        }
+
+        /* Wrong guess flash on key */
+        .key-btn.key-wrong {
+            background-color: #FEE2E2;
+            color: #DC2626;
+        }
+
+        .nav-key-btn {
+            background-color: #F8F6F7;
+            color: #4A4244;
+            height: 44px;
+            width: 48px;
+            border-radius: 8px;
+            box-shadow: 0 2px 0 #9E9296;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.06s ease;
+        }
+
+        .nav-key-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 0 0 #9E9296;
+        }
+
+        /* Floating Hint Lightbulb Button */
+        .hint-fab {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: linear-gradient(180deg, #33A1FD 0%, #167CE0 100%);
+            box-shadow: 0 6px 14px rgba(22, 124, 224, 0.35), inset 0 1px 1px rgba(255,255,255,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+
+        .hint-fab:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.05);
+        }
+
+        .hint-fab:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .hint-fab:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Confetti Canvas */
+        #confetti-canvas {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 40;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-shell" id="game-shell">
+        <canvas id="confetti-canvas"></canvas>
+
+        <!-- TOP HUD -->
+        <header class="px-5 pt-4 pb-1 select-none">
+            <!-- Row 1: Hearts/Lives | Mistakes | Level -->
+            <div class="flex items-center justify-between">
+                <!-- Left: Lives / New Shuffle -->
+                <button onclick="initGame()" title="Reshuffle Cipher" class="flex items-center gap-1.5 group focus:outline-none">
+                    <div class="relative flex items-center justify-center w-9 h-9">
+                        <svg viewBox="0 0 36 36" class="w-9 h-9 drop-shadow-sm group-hover:scale-105 transition-transform">
+                            <path fill="#E5252A" d="M18 32.5C18 32.5 4 23.2 4 12.8C4 8.2 7.6 4.5 12 4.5C14.8 4.5 17.2 6 18 8.1C18.8 6 21.2 4.5 24 4.5C28.4 4.5 32 8.2 32 12.8C32 23.2 18 32.5 18 32.5Z"/>
+                        </svg>
+                        <span id="lives-count" class="absolute text-white font-extrabold text-xs pb-0.5">4</span>
+                        <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#1D8BF1] text-white flex items-center justify-center text-[11px] font-bold border border-white shadow-sm">
+                            ↻
+                        </span>
+                    </div>
+                </button>
+
+                <!-- Center: Mistakes O O O -->
+                <div class="flex flex-col items-center">
+                    <span class="text-xs font-semibold tracking-wide text-[#9A8F92] mb-1">Mistakes</span>
+                    <div id="mistakes-tracker" class="flex items-center gap-1.5">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Right: Level Label -->
+                <div class="text-right">
+                    <span id="level-label" class="text-sm font-bold text-[#9A8F92]">Quote #1</span>
+                </div>
+            </div>
+
+            <!-- Row 2: Settings/Reset & Info Icons -->
+            <div class="flex items-center justify-between mt-2.5">
+                <button onclick="openModal('reset-modal')" aria-label="Reset Game" class="w-8 h-8 rounded-full flex items-center justify-center text-[#9A8F92] hover:text-[#5C5255] hover:bg-black/5 transition">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+                    </svg>
+                </button>
+
+                <!-- Status Toast Banner -->
+                <div id="status-banner" class="text-xs font-semibold px-3 py-1 rounded-full bg-black/5 text-[#6D6265] transition-all duration-200">
+                    Decode the quote!
+                </div>
+
+                <button onclick="openModal('info-modal')" aria-label="How to Play" class="w-8 h-8 rounded-full flex items-center justify-center text-[#9A8F92] hover:text-[#5C5255] hover:bg-black/5 transition">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- PUZZLE BOARD -->
+        <main class="flex-1 overflow-y-auto px-4 py-2 flex flex-col justify-center items-center relative">
+            <div id="puzzle-board" class="w-full flex flex-col items-center gap-3 my-auto">
+                <!-- Quote & Author rows rendered here -->
+            </div>
+        </main>
+
+        <!-- ON-SCREEN QWERTY KEYBOARD -->
+        <footer class="keyboard-dock select-none">
+            <!-- Row 1: Q - P -->
+            <div class="flex gap-1.5 mb-2 justify-center" id="kb-row-1"></div>
+            <!-- Row 2: A - L -->
+            <div class="flex gap-1.5 mb-2 justify-center px-3" id="kb-row-2"></div>
+            <!-- Row 3: |<  Z - M  ->| -->
+            <div class="flex gap-1.5 justify-center items-center">
+                <button onclick="selectPrevUnsolved()" class="nav-key-btn" title="Previous Unsolved Letter" aria-label="Previous Unsolved Letter">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                    </svg>
+                </button>
+                <div class="flex gap-1.5 flex-1" id="kb-row-3"></div>
+                <button onclick="selectNextUnsolved()" class="nav-key-btn" title="Next Unsolved Letter" aria-label="Next Unsolved Letter">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+                    </svg>
+                </button>
+            </div>
+        </footer>
+
+        <!-- HOW TO PLAY MODAL -->
+        <div id="info-modal" class="hidden absolute inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-[#F7F4F0] rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-white">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-extrabold text-[#2C2729]">How to Play</h2>
+                    <button onclick="closeModal('info-modal')" class="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center text-[#5C5255] font-bold">✕</button>
+                </div>
+                <ul class="space-y-2.5 text-sm text-[#4A4244] leading-relaxed">
+                    <li class="flex items-start gap-2">
+                        <span class="font-bold text-[#15803D]">1.</span>
+                        <span>Each unique letter (<strong>A–Z</strong>) is assigned a secret number from <strong>1 to 26</strong>.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="font-bold text-[#15803D]">2.</span>
+                        <span>The same number always represents the <strong>same letter</strong> across the quote and author.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="font-bold text-[#15803D]">3.</span>
+                        <span>Tap any empty slot (highlighted in <span class="px-1.5 py-0.5 rounded bg-[#32D74B] text-[#0D3B18] font-bold text-xs">green</span>) and type or tap the matching letter on the keyboard.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="font-bold text-[#D92B2B]">4.</span>
+                        <span>Be careful! <strong>4 mistakes</strong> will restart the round automatically.</span>
+                    </li>
+                </ul>
+                <button onclick="closeModal('info-modal')" class="mt-5 w-full py-3 rounded-xl bg-[#32D74B] hover:bg-[#28C23F] text-[#0D3B18] font-extrabold text-sm shadow-md transition">
+                    Got It!
+                </button>
+            </div>
+        </div>
+
+        <!-- RESET / SHUFFLE CONFIRMATION MODAL -->
+        <div id="reset-modal" class="hidden absolute inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-[#F7F4F0] rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-white text-center">
+                <h2 class="text-lg font-extrabold text-[#2C2729] mb-2">New Cipher Shuffle?</h2>
+                <p class="text-sm text-[#5C5255] mb-5">This will assign brand-new random numbers (1–26) to the quote and reset your progress.</p>
+                <div class="flex gap-3">
+                    <button onclick="closeModal('reset-modal')" class="flex-1 py-2.5 rounded-xl bg-black/10 text-[#3A3335] font-bold text-sm">
+                        Cancel
+                    </button>
+                    <button onclick="closeModal('reset-modal'); initGame();" class="flex-1 py-2.5 rounded-xl bg-[#1D8BF1] text-white font-bold text-sm shadow">
+                        Reshuffle
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAME OVER MODAL (3 Mistakes) -->
+        <div id="gameover-modal" class="hidden absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-[#F7F4F0] rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-white text-center">
+                <div class="w-14 h-14 rounded-full bg-red-100 text-[#D92B2B] flex items-center justify-center mx-auto mb-3 text-2xl font-black">
+                    ✕
+                </div>
+                <h2 class="text-xl font-extrabold text-[#2C2729] mb-1">Out of Mistakes!</h2>
+                <p class="text-sm text-[#5C5255] mb-5">You made 3 incorrect guesses. Want to retry this cipher or generate a new one?</p>
+                <div class="flex flex-col gap-2.5">
+                    <button onclick="retryCurrentCipher()" class="w-full py-3 rounded-xl bg-[#32D74B] text-[#0D3B18] font-extrabold text-sm shadow">
+                        Try Same Cipher Again
+                    </button>
+                    <button onclick="initGame()" class="w-full py-2.5 rounded-xl bg-black/10 text-[#3A3335] font-bold text-sm">
+                        New Cipher Numbers
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VICTORY MODAL -->
+        <div id="win-modal" class="hidden absolute inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-[#F7F4F0] rounded-3xl p-5 max-w-sm w-full max-h-[92dvh] overflow-y-auto shadow-2xl border-2 border-[#32D74B] text-center">
+                <div class="inline-flex items-center justify-center px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-extrabold uppercase tracking-wider mb-2">
+                    Cipher Decrypted!
+                </div>
+                <blockquote class="text-sm font-extrabold text-[#2C2729] leading-snug mb-1">
+                    “YOU MUST BE THE CHANGE YOU WISH TO SEE IN THE WORLD”
+                </blockquote>
+                <p class="text-[11px] font-bold tracking-widest text-[#7A6F72] uppercase mb-3">
+                    — MAHATMA GANDHI
+                </p>
+                <div class="mx-auto mb-3 flex flex-col items-center gap-2">
+                    <div class="relative w-52 aspect-[3/4] rounded-2xl overflow-hidden shadow-[0_10px_28px_rgba(217,70,159,0.4)] ring-2 ring-pink-400/70">
+                        <img src="./assets/next-clue.jpg" alt="Here is your next clue" class="w-full h-full object-cover block" />
+                    </div>
+                    <a href="./assets/next-clue.jpg" download="here-is-your-next-clue.jpg" class="inline-flex items-center px-3 py-1 rounded-full bg-pink-500/10 border border-pink-600/25 text-pink-900 text-xs font-bold">
+                        Save Clue Image
+                    </a>
+                </div>
+                <div class="bg-white/80 rounded-2xl p-2.5 mb-3 flex justify-around text-center border border-black/5">
+                    <div>
+                        <div id="win-mistakes" class="text-base font-extrabold text-[#2C2729]">0 / 4</div>
+                        <div class="text-[11px] font-semibold text-[#9A8F92]">Mistakes</div>
+                    </div>
+                    <div class="w-px bg-black/10"></div>
+                    <div>
+                        <div id="win-lives" class="text-base font-extrabold text-[#1D8BF1]">4 Left</div>
+                        <div class="text-[11px] font-semibold text-[#9A8F92]">Lives</div>
+                    </div>
+                </div>
+                <button onclick="initGame()" class="w-full py-3 rounded-xl bg-[#32D74B] hover:bg-[#28C23F] text-[#0D3B18] font-extrabold text-sm shadow-lg transition">
+                    Play Again (New Cipher)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Cryptogram Puzzle Configuration & State
+         * Quote and Author extracted directly from the second reference image.
+         */
+        const QUOTE_LINES = [
+            "YOU MUST BE",
+            "THE CHANGE",
+            "YOU WISH TO SEE",
+            "IN THE WORLD"
+        ];
+        const AUTHOR_LINE = "- MAHATMA GANDHI";
+
+        const MAX_MISTAKES = 4;
+
+        // Keyboard layout rows
+        const KB_ROWS = [
+            ['Q','W','E','R','T','Y','U','I','O','P'],
+            ['A','S','D','F','G','H','J','K','L'],
+            ['Z','X','C','V','B','N','M']
+        ];
+
+        let state = {
+            roundCount: 0,
+            letterToNum: {},     // e.g. { 'T': 14, 'H': 6, ... }
+            numToLetter: {},     // e.g. { 14: 'T', 6: 'H', ... }
+            solvedLetters: new Set(),
+            preFilledLetters: new Set(),
+            slots: [],           // Flat list of interactive letter slot objects
+            selectedSlotIdx: 0,
+            mistakes: 0,
+            isGameOver: false,
+            isWon: false
+        };
+
+        /**
+         * Sound Synthesizer using Web Audio API (zero external sound files)
+         */
+        const AudioFX = (() => {
+            let ctx = null;
+            function getCtx() {
+                if (!ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) ctx = new AudioContext();
+                }
+                if (ctx && ctx.state === 'suspended') ctx.resume();
+                return ctx;
+            }
+            return {
+                playCorrect() {
+                    try {
+                        const c = getCtx();
+                        if (!c) return;
+                        const osc = c.createOscillator();
+                        const gain = c.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(523.25, c.currentTime); // C5
+                        osc.frequency.exponentialRampToValueAtTime(659.25, c.currentTime + 0.09); // E5
+                        gain.gain.setValueAtTime(0.08, c.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.14);
+                        osc.connect(gain);
+                        gain.connect(c.destination);
+                        osc.start();
+                        osc.stop(c.currentTime + 0.14);
+                    } catch (e) {}
+                },
+                playWrong() {
+                    try {
+                        const c = getCtx();
+                        if (!c) return;
+                        const osc = c.createOscillator();
+                        const gain = c.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(185, c.currentTime);
+                        osc.frequency.linearRampToValueAtTime(135, c.currentTime + 0.18);
+                        gain.gain.setValueAtTime(0.1, c.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.2);
+                        osc.connect(gain);
+                        gain.connect(c.destination);
+                        osc.start();
+                        osc.stop(c.currentTime + 0.2);
+                    } catch (e) {}
+                },
+                playWin() {
+                    try {
+                        const c = getCtx();
+                        if (!c) return;
+                        const notes = [523.25, 659.25, 783.99, 1046.50];
+                        notes.forEach((freq, idx) => {
+                            const osc = c.createOscillator();
+                            const gain = c.createGain();
+                            osc.type = 'sine';
+                            const t = c.currentTime + idx * 0.09;
+                            osc.frequency.setValueAtTime(freq, t);
+                            gain.gain.setValueAtTime(0.09, t);
+                            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+                            osc.connect(gain);
+                            gain.connect(c.destination);
+                            osc.start(t);
+                            osc.stop(t + 0.28);
+                        });
+                    } catch (e) {}
+                }
+            };
+        })();
+
+        /**
+         * Initializes a fresh cipher game with randomized 1-26 number mapping
+         */
+        function initGame() {
+            closeAllModals();
+            stopConfetti();
+            state.roundCount += 1;
+            document.getElementById('level-label').textContent = `Quote #${state.roundCount}`;
+
+            // Collect all unique A-Z letters in the quote + author
+            const fullText = [...QUOTE_LINES, AUTHOR_LINE].join(' ');
+            const uniqueLetters = Array.from(new Set(fullText.replace(/[^A-Z]/g, '').split('')));
+
+            // Generate shuffled numbers 1..26
+            const numbersPool = Array.from({ length: 26 }, (_, i) => i + 1);
+            for (let i = numbersPool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [numbersPool[i], numbersPool[j]] = [numbersPool[j], numbersPool[i]];
+            }
+
+            state.letterToNum = {};
+            state.numToLetter = {};
+            uniqueLetters.forEach((char, idx) => {
+                const num = numbersPool[idx];
+                state.letterToNum[char] = num;
+                state.numToLetter[num] = char;
+            });
+
+            // Choose ~33% of unique letters as starting clues so player can logically deduce the rest
+            const shuffledLetters = [...uniqueLetters].sort(() => Math.random() - 0.5);
+            const clueCount = Math.max(4, Math.round(uniqueLetters.length * 0.34));
+            state.preFilledLetters = new Set(shuffledLetters.slice(0, clueCount));
+            state.solvedLetters = new Set(state.preFilledLetters);
+
+            state.mistakes = 0;
+            state.isGameOver = false;
+            state.isWon = false;
+
+            buildBoard();
+            buildKeyboard();
+            updateHUD();
+
+            // Select first unsolved slot
+            const firstUnsolved = state.slots.findIndex(s => !state.solvedLetters.has(s.char));
+            state.selectedSlotIdx = firstUnsolved !== -1 ? firstUnsolved : 0;
+            refreshBoardHighlights();
+            setStatus("Tap a letter for the green slot");
+        }
+
+        /**
+         * Retries the exact same number cipher and starting clues after a game over
+         */
+        function retryCurrentCipher(statusText = "Cipher reset — try again!") {
+            closeAllModals();
+            state.solvedLetters = new Set(state.preFilledLetters);
+            state.mistakes = 0;
+            state.isGameOver = false;
+            state.isWon = false;
+
+            buildBoard();
+            buildKeyboard();
+            updateHUD();
+
+            const firstUnsolved = state.slots.findIndex(s => !state.solvedLetters.has(s.char));
+            state.selectedSlotIdx = firstUnsolved !== -1 ? firstUnsolved : 0;
+            refreshBoardHighlights();
+            setStatus(statusText);
+        }
+
+        /**
+         * Builds the puzzle board DOM with word-wrapping protection so words never split mid-word
+         */
+        function buildBoard() {
+            const boardEl = document.getElementById('puzzle-board');
+            boardEl.innerHTML = '';
+            state.slots = [];
+
+            const allLines = [
+                ...QUOTE_LINES.map(text => ({ text, isAuthor: false })),
+                { text: AUTHOR_LINE, isAuthor: true }
+            ];
+
+            allLines.forEach((lineObj, lineIndex) => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = lineObj.isAuthor
+                    ? 'flex flex-wrap justify-center items-end gap-x-3.5 gap-y-2 mt-3 pt-2 border-t border-black/10 w-full'
+                    : 'flex flex-wrap justify-center items-end gap-x-3.5 gap-y-2 w-full';
+
+                const words = lineObj.text.split(' ');
+                words.forEach(word => {
+                    const wordSpan = document.createElement('div');
+                    wordSpan.className = 'inline-flex items-end gap-[2px]';
+
+                    for (let i = 0; i < word.length; i++) {
+                        const ch = word[i];
+                        if (/[A-Z]/.test(ch)) {
+                            const slotIndex = state.slots.length;
+                            const cipherNum = state.letterToNum[ch];
+                            const isPreFilled = state.preFilledLetters.has(ch);
+                            const isSolved = state.solvedLetters.has(ch);
+
+                            const slotEl = document.createElement('div');
+                            slotEl.className = 'letter-slot';
+                            slotEl.dataset.slotIndex = slotIndex;
+                            slotEl.dataset.cipherNum = cipherNum;
+
+                            const charEl = document.createElement('span');
+                            charEl.className = `slot-char ${isPreFilled ? 'pre-filled' : (isSolved ? 'user-solved' : '')}`;
+                            charEl.textContent = isSolved ? ch : '';
+
+                            const dashEl = document.createElement('span');
+                            dashEl.className = 'slot-dash';
+
+                            const numEl = document.createElement('span');
+                            numEl.className = 'slot-num';
+                            numEl.textContent = cipherNum;
+
+                            slotEl.appendChild(charEl);
+                            slotEl.appendChild(dashEl);
+                            slotEl.appendChild(numEl);
+
+                            slotEl.addEventListener('click', () => handleSlotClick(slotIndex));
+
+                            wordSpan.appendChild(slotEl);
+                            state.slots.push({
+                                index: slotIndex,
+                                char: ch,
+                                num: cipherNum,
+                                element: slotEl,
+                                charElement: charEl
+                            });
+                        } else {
+                            // Static punctuation (' or -)
+                            const punctEl = document.createElement('span');
+                            punctEl.className = 'punct-slot';
+                            punctEl.textContent = ch;
+                            wordSpan.appendChild(punctEl);
+                        }
+                    }
+
+                    rowDiv.appendChild(wordSpan);
+                });
+
+                boardEl.appendChild(rowDiv);
+            });
+        }
+
+        /**
+         * Builds the on-screen QWERTY keyboard
+         */
+        function buildKeyboard() {
+            KB_ROWS.forEach((rowKeys, rIdx) => {
+                const container = document.getElementById(`kb-row-${rIdx + 1}`);
+                container.innerHTML = '';
+
+                rowKeys.forEach(letter => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.id = `key-${letter}`;
+                    btn.textContent = letter;
+
+                    const isCompleted = state.solvedLetters.has(letter);
+                    btn.className = isCompleted
+                        ? 'key-btn key-completed'
+                        : 'key-btn key-available';
+                    btn.disabled = isCompleted;
+
+                    btn.addEventListener('click', () => handleLetterInput(letter));
+                    container.appendChild(btn);
+                });
+            });
+        }
+
+        /**
+         * Updates Mistakes tracker, Lives counter, and Hint badge
+         */
+        function updateHUD() {
+            const tracker = document.getElementById('mistakes-tracker');
+            tracker.innerHTML = '';
+
+            for (let i = 0; i < MAX_MISTAKES; i++) {
+                const isMistake = i < state.mistakes;
+                const item = document.createElement('span');
+                if (isMistake) {
+                    item.className = 'text-[#D92B2B] font-black text-base leading-none transform scale-110 transition-transform';
+                    item.textContent = '✖';
+                } else {
+                    item.className = 'w-4 h-4 rounded-full border-2 border-[#C7BDC0] inline-block';
+                }
+                tracker.appendChild(item);
+            }
+
+            const livesRemaining = Math.max(0, MAX_MISTAKES - state.mistakes);
+            document.getElementById('lives-count').textContent = livesRemaining;
+        }
+
+        /**
+         * Highlights the active slot in vibrant green and all matching cipher numbers in soft green
+         */
+        function refreshBoardHighlights() {
+            const activeSlot = state.slots[state.selectedSlotIdx];
+            const activeNum = activeSlot ? activeSlot.num : null;
+
+            state.slots.forEach((slot, idx) => {
+                slot.element.classList.remove('active-slot', 'same-number');
+                if (idx === state.selectedSlotIdx && !state.isWon) {
+                    slot.element.classList.add('active-slot');
+                } else if (activeNum !== null && slot.num === activeNum && !state.isWon) {
+                    slot.element.classList.add('same-number');
+                }
+            });
+        }
+
+        /**
+         * Handles clicking any letter slot on the board
+         */
+        function handleSlotClick(slotIdx) {
+            if (state.isGameOver || state.isWon) return;
+            state.selectedSlotIdx = slotIdx;
+            refreshBoardHighlights();
+
+            const slot = state.slots[slotIdx];
+            if (state.solvedLetters.has(slot.char)) {
+                setStatus(`#${slot.num} is already solved (${slot.char})`);
+            } else {
+                setStatus(`Guess letter for #${slot.num}`);
+            }
+        }
+
+        /**
+         * Handles guessing a letter from on-screen or physical keyboard
+         */
+        function handleLetterInput(guessedLetter) {
+            if (state.isGameOver || state.isWon) return;
+            guessedLetter = guessedLetter.toUpperCase();
+
+            // Ignore if letter is already solved on the board
+            if (state.solvedLetters.has(guessedLetter)) {
+                setStatus(`Letter "${guessedLetter}" is already placed!`);
+                return;
+            }
+
+            let targetSlot = state.slots[state.selectedSlotIdx];
+            // If current slot is already solved, jump to next unsolved slot automatically
+            if (!targetSlot || state.solvedLetters.has(targetSlot.char)) {
+                selectNextUnsolved();
+                targetSlot = state.slots[state.selectedSlotIdx];
+                if (!targetSlot) return;
+            }
+
+            if (guessedLetter === targetSlot.char) {
+                // CORRECT GUESS!
+                AudioFX.playCorrect();
+                revealLetterAcrossBoard(guessedLetter, false);
+                setStatus(`Nice! #${targetSlot.num} = ${guessedLetter}`);
+
+                if (!checkWinCondition()) {
+                    selectNextUnsolved();
+                }
+            } else {
+                // INCORRECT GUESS!
+                AudioFX.playWrong();
+                state.mistakes += 1;
+                updateHUD();
+
+                // Shake active slot & flash keyboard button red
+                targetSlot.element.classList.remove('slot-error');
+                void targetSlot.element.offsetWidth; // trigger reflow
+                targetSlot.element.classList.add('slot-error');
+
+                const keyBtn = document.getElementById(`key-${guessedLetter}`);
+                if (keyBtn) {
+                    keyBtn.classList.add('key-wrong');
+                    setTimeout(() => keyBtn.classList.remove('key-wrong'), 350);
+                }
+
+                if (state.mistakes >= MAX_MISTAKES) {
+                    state.isGameOver = true;
+                    refreshBoardHighlights();
+                    setStatus(`Out of lives (${state.mistakes}/${MAX_MISTAKES} mistakes) — restarting game...`);
+                    setTimeout(() => retryCurrentCipher("Out of lives! Game restarted — try again!"), 800);
+                } else {
+                    setStatus(`Not "${guessedLetter}" for #${targetSlot.num} (${MAX_MISTAKES - state.mistakes} left)`);
+                }
+            }
+        }
+
+        /**
+         * Reveals all occurrences of a solved letter across the quote & author
+         */
+        function revealLetterAcrossBoard(letter, isHint = false) {
+            state.solvedLetters.add(letter);
+
+            state.slots.forEach(slot => {
+                if (slot.char === letter) {
+                    slot.charElement.textContent = letter;
+                    slot.charElement.classList.add('user-solved', 'char-pop');
+                }
+            });
+
+            // Mark keyboard key as completed
+            const keyBtn = document.getElementById(`key-${letter}`);
+            if (keyBtn) {
+                keyBtn.classList.remove('key-available');
+                keyBtn.classList.add('key-completed');
+                keyBtn.disabled = true;
+            }
+        }
+
+        /**
+         * Advances green cursor to the next unsolved letter slot
+         */
+        function selectNextUnsolved() {
+            if (state.slots.length === 0) return;
+            const total = state.slots.length;
+            for (let offset = 1; offset <= total; offset++) {
+                const candidateIdx = (state.selectedSlotIdx + offset) % total;
+                if (!state.solvedLetters.has(state.slots[candidateIdx].char)) {
+                    state.selectedSlotIdx = candidateIdx;
+                    refreshBoardHighlights();
+                    return;
+                }
+            }
+        }
+
+        /**
+         * Moves green cursor to the previous unsolved letter slot
+         */
+        function selectPrevUnsolved() {
+            if (state.slots.length === 0) return;
+            const total = state.slots.length;
+            for (let offset = 1; offset <= total; offset++) {
+                const candidateIdx = (state.selectedSlotIdx - offset + total) % total;
+                if (!state.solvedLetters.has(state.slots[candidateIdx].char)) {
+                    state.selectedSlotIdx = candidateIdx;
+                    refreshBoardHighlights();
+                    return;
+                }
+            }
+        }
+
+        /**
+         * Checks if every slot is solved
+         */
+        function checkWinCondition() {
+            const allSolved = state.slots.every(s => state.solvedLetters.has(s.char));
+            if (allSolved) {
+                state.isWon = true;
+                refreshBoardHighlights();
+                updateHUD();
+                AudioFX.playWin();
+                startConfetti();
+
+                document.getElementById('win-mistakes').textContent = `${state.mistakes} / ${MAX_MISTAKES}`;
+                document.getElementById('win-lives').textContent = `${Math.max(0, MAX_MISTAKES - state.mistakes)} Left`;
+
+                setTimeout(() => openModal('win-modal'), 550);
+                return true;
+            }
+            return false;
+        }
+
+        function setStatus(msg) {
+            const banner = document.getElementById('status-banner');
+            banner.textContent = msg;
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function closeAllModals() {
+            ['info-modal', 'reset-modal', 'gameover-modal', 'win-modal'].forEach(closeModal);
+        }
+
+        /**
+         * Physical Keyboard Support (A-Z, Left/Right Arrows, Escape)
+         */
+        document.addEventListener('keydown', (e) => {
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+            if (e.key === 'Escape') {
+                closeAllModals();
+                return;
+            }
+
+            if (state.isGameOver || state.isWon) return;
+
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                selectNextUnsolved();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                selectPrevUnsolved();
+            } else if (/^[a-zA-Z]$/.test(e.key)) {
+                e.preventDefault();
+                handleLetterInput(e.key.toUpperCase());
+            }
+        });
+
+        /**
+         * Lightweight Canvas Confetti Celebration
+         */
+        let confettiAnimId = null;
+        function startConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const shell = document.getElementById('game-shell');
+            canvas.width = shell.clientWidth;
+            canvas.height = shell.clientHeight;
+            const ctx = canvas.getContext('2d');
+
+            const colors = ['#32D74B', '#1D8BF1', '#F59E0B', '#EC4899', '#8B5CF6'];
+            const particles = Array.from({ length: 75 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * -canvas.height,
+                w: 7 + Math.random() * 6,
+                h: 4 + Math.random() * 5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vy: 2.2 + Math.random() * 3.2,
+                vx: -1.5 + Math.random() * 3,
+                rot: Math.random() * 360,
+                vRot: -4 + Math.random() * 8
+            }));
+
+            function render() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vRot;
+                    if (p.y > canvas.height) {
+                        p.y = -10;
+                        p.x = Math.random() * canvas.width;
+                    }
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                confettiAnimId = requestAnimationFrame(render);
+            }
+            render();
+        }
+
+        function stopConfetti() {
+            if (confettiAnimId) {
+                cancelAnimationFrame(confettiAnimId);
+                confettiAnimId = null;
+            }
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Start game on load
+        window.onload = function () {
+            initGame();
+        };
+    </script>
+</body>
+</html>
